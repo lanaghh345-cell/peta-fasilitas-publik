@@ -8,7 +8,8 @@ const categoryNames = {
   bike: "Parkir sepeda",
   transport: "Transportasi umum",
   education: "Pendidikan",
-  civic: "Layanan publik"
+  civic: "Layanan publik",
+  worship: "Tempat ibadah"
 };
 const categoryIcons = {
   park: "🌳",
@@ -18,7 +19,8 @@ const categoryIcons = {
   bike: "🚲",
   transport: "🚌",
   education: "🏫",
-  civic: "🏛️"
+  civic: "🏛️",
+  worship: "🛐"
 };
 const facilitySelectors = [
   '["leisure"~"^(park|playground|garden)$"]',
@@ -28,7 +30,9 @@ const facilitySelectors = [
   '["public_transport"~"^(platform|station|stop_position)$"]',
   '["amenity"~"^(bus_station|ferry_terminal|taxi)$"]',
   '["railway"~"^(station|halt)$"]',
-  '["amenity"~"^(school|college|university|kindergarten|library|community_centre|post_office|police|fire_station|townhall|social_facility)$"]'
+  '["amenity"~"^(school|college|university|kindergarten|library|community_centre|post_office|police|fire_station|townhall|social_facility|marketplace|parking|public_bath)$"]',
+  '["amenity"="place_of_worship"]',
+  '["building"~"^(mosque|church|temple|synagogue)$"]'
 ];
 const map = L.map("map", { zoomControl: false, scrollWheelZoom: true });
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -66,8 +70,22 @@ function getCategory(tags) {
     || ["platform", "station", "stop_position"].includes(tags.public_transport)
     || ["bus_station", "ferry_terminal", "taxi"].includes(tags.amenity)
     || ["station", "halt"].includes(tags.railway)) return "transport";
-  if (["library", "community_centre", "post_office", "police", "fire_station", "townhall", "social_facility"].includes(tags.amenity)) return "civic";
+  if (tags.amenity === "place_of_worship"
+    || ["mosque", "church", "temple", "synagogue"].includes(tags.building)) return "worship";
+  if (["library", "community_centre", "post_office", "police", "fire_station", "townhall", "social_facility", "marketplace", "parking", "public_bath"].includes(tags.amenity)) return "civic";
   return null;
+}
+
+function getFacilityType(tags, category) {
+  if (category !== "worship") return categoryNames[category];
+  const religion = (tags.religion || "").toLocaleLowerCase("id");
+  if (religion === "muslim") return "Masjid / musala";
+  if (religion === "christian") return "Gereja";
+  if (religion === "hindu") return "Pura";
+  if (religion === "buddhist") return "Vihara";
+  if (religion === "jewish") return "Sinagoge";
+  if (religion === "bahai") return "Rumah ibadah Baháʼí";
+  return categoryNames[category];
 }
 
 function getCoordinates(element) {
@@ -138,7 +156,7 @@ async function findFacilities(query, origin) {
         id,
         name: getPlaceName(element.tags || {}, category),
         category,
-        type: categoryNames[category],
+        type: getFacilityType(element.tags || {}, category),
         area: element.tags?.["addr:suburb"] || element.tags?.["addr:city"] || element.tags?.["addr:municipality"] || element.tags?.["addr:district"] || "Sekitar lokasi",
         city: element.tags?.["addr:city"] || element.tags?.["addr:town"] || element.tags?.["addr:municipality"] || element.tags?.["addr:county"] || element.tags?.["is_in:city"] || "",
         position: coordinates,
@@ -217,7 +235,7 @@ function createFacilityMarker(place) {
   title.textContent = place.name;
   const detail = document.createElement("div");
   detail.className = "popup-detail";
-  detail.textContent = `${categoryNames[place.category]} · ${formatDistance(place.distance)}`;
+  detail.textContent = `${place.type} · ${formatDistance(place.distance)}`;
   popup.append(title, detail);
   marker.bindPopup(popup);
   marker.on("click", () => selectCard(place.id));
@@ -267,7 +285,7 @@ function render() {
     const meta = document.createElement("span");
     meta.className = "place-meta";
     const area = document.createElement("span");
-    area.textContent = place.area;
+    area.textContent = place.type;
     const separator = document.createElement("span");
     separator.className = "separator";
     separator.textContent = "·";

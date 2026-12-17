@@ -58,6 +58,7 @@ h1, h2, p { margin: 0; }
 .transport-icon { color: #718cc0; }
 .education-icon { color: #9878b0; }
 .civic-icon { color: #bd8155; }
+.worship-icon { color: #947a54; }
 .chip-count { color: #a0aaa3; font-size: 9px; }
 .nearby-heading { display: flex; justify-content: space-between; align-items: center; margin: 25px 1px 12px; }
 .nearby-heading p { margin-top: 5px; display: flex; align-items: center; gap: 6px; color: #98a19b; font-size: 9px; }
@@ -77,6 +78,7 @@ h1, h2, p { margin: 0; }
 .place-icon.transport { background: #edf1fa; }
 .place-icon.education { background: #f3eef8; }
 .place-icon.civic { background: #f8f0e9; }
+.place-icon.worship { background: #f4f0e8; }
 .place-info { flex: 1; min-width: 0; }
 .place-title { display: block; overflow: hidden; color: #344139; font-size: 10px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .place-meta { margin-top: 5px; display: flex; align-items: center; gap: 6px; color: #9aa39d; font-size: 9px; }
@@ -117,6 +119,7 @@ h1, h2, p { margin: 0; }
 .facility-marker.transport { background: #718cc0; }
 .facility-marker.education { background: #9878b0; }
 .facility-marker.civic { background: #bd8155; }
+.facility-marker.worship { background: #947a54; }
 .leaflet-marker-icon:focus { outline: none; }
 .leaflet-popup-content-wrapper { border-radius: 11px; box-shadow: 0 5px 20px rgba(28, 47, 35, .15); }
 .leaflet-popup-content { margin: 11px 14px; font-family: "DM Sans", sans-serif; }
