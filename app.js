@@ -1,4 +1,5 @@
 const SEARCH_RADIUS_METERS = 3000;
+const CITY_SEARCH_RADIUS_METERS = 25000;
 const categoryNames = {
   park: "Taman & ruang terbuka",
   toilet: "Toilet umum",
@@ -26,6 +27,8 @@ const markers = new Map();
 let userMarker;
 let places = [];
 let userPosition;
+let userCity = "";
+let isCityFallback = false;
 let activeCategory = "all";
 let query = "";
 let sortAscending = true;
@@ -74,23 +77,23 @@ function getPlaceName(tags, category) {
   return tags.name || tags["name:id"] || categoryNames[category];
 }
 
-function makeOverpassQuery(latitude, longitude) {
+function makeOverpassQuery(latitude, longitude, radius) {
   const selectors = [
     '["leisure"~"^(park|playground|garden)$"]',
     '["amenity"~"^(toilets|drinking_water|bicycle_parking)$"]',
     '["amenity"~"^(hospital|clinic|doctors|pharmacy)$"]'
   ];
   const search = selectors
-    .map((selector) => `node(around:${SEARCH_RADIUS_METERS},${latitude},${longitude})${selector};way(around:${SEARCH_RADIUS_METERS},${latitude},${longitude})${selector};relation(around:${SEARCH_RADIUS_METERS},${latitude},${longitude})${selector};`)
+    .map((selector) => `node(around:${radius},${latitude},${longitude})${selector};way(around:${radius},${latitude},${longitude})${selector};relation(around:${radius},${latitude},${longitude})${selector};`)
     .join("");
   return `[out:json][timeout:25];(${search});out center tags;`;
 }
 
-async function findNearbyFacilities(position) {
+async function findNearbyFacilities(position, radius) {
   const response = await fetch("https://overpass-api.de/api/interpreter", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
-    body: `data=${encodeURIComponent(makeOverpassQuery(position[0], position[1]))}`,
+    body: `data=${encodeURIComponent(makeOverpassQuery(position[0], position[1], radius))}`,
     signal: AbortSignal.timeout(30000)
   });
   if (!response.ok) {
@@ -112,13 +115,37 @@ async function findNearbyFacilities(position) {
         name: getPlaceName(element.tags || {}, category),
         category,
         type: categoryNames[category],
-        area: element.tags?.["addr:suburb"] || element.tags?.["addr:city"] || element.tags?.["addr:district"] || "Sekitar lokasi",
+        area: element.tags?.["addr:suburb"] || element.tags?.["addr:city"] || element.tags?.["addr:municipality"] || element.tags?.["addr:district"] || "Sekitar lokasi",
+        city: element.tags?.["addr:city"] || element.tags?.["addr:town"] || element.tags?.["addr:municipality"] || element.tags?.["addr:county"] || element.tags?.["is_in:city"] || "",
         position: coordinates,
         distance: distanceInMeters(position, coordinates)
       });
     }
   });
   return [...unique.values()].sort((first, second) => first.distance - second.distance);
+}
+
+async function findUserCity(position) {
+  const url = new URL("https://nominatim.openstreetmap.org/reverse");
+  url.search = new URLSearchParams({
+    format: "jsonv2",
+    lat: String(position[0]),
+    lon: String(position[1]),
+    zoom: "10",
+    addressdetails: "1"
+  });
+  const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+  if (!response.ok) {
+    throw new Error(`Layanan pencari kota merespons ${response.status}.`);
+  }
+  const result = await response.json();
+  const address = result.address || {};
+  return address.city || address.town || address.municipality || address.village || address.county || "";
+}
+
+function isInUserCity(place) {
+  if (!userCity || !place.city) return false;
+  return place.city.toLocaleLowerCase("id") === userCity.toLocaleLowerCase("id");
 }
 
 function createFacilityMarker(place) {
@@ -150,6 +177,9 @@ function visiblePlaces() {
     const searchable = `${place.name} ${place.type} ${place.area}`.toLocaleLowerCase("id");
     return matchesCategory && searchable.includes(normalizedQuery);
   }).sort((first, second) => {
+    if (isCityFallback && isInUserCity(first) !== isInUserCity(second)) {
+      return isInUserCity(first) ? -1 : 1;
+    }
     const distanceOrder = first.distance - second.distance;
     return sortAscending ? distanceOrder : -distanceOrder;
   });
@@ -210,7 +240,9 @@ function render() {
   emptyState.hidden = filtered.length !== 0;
   if (isSearching) {
     emptyState.querySelector("strong").textContent = "Sedang mencari fasilitas...";
-    emptyState.querySelector("p").textContent = "Memeriksa data OpenStreetMap di radius 3 km.";
+    emptyState.querySelector("p").textContent = isCityFallback
+      ? `Mencari fasilitas di sekitar ${userCity || "kotamu"}...`
+      : "Memeriksa fasilitas terdekat di OpenStreetMap.";
   } else if (searchError) {
     emptyState.querySelector("strong").textContent = "Pencarian fasilitas gagal";
     emptyState.querySelector("p").textContent = "Lokasi kamu tetap ditampilkan. Coba pencarian lagi.";
@@ -223,9 +255,9 @@ function render() {
   }
 
   document.getElementById("map-status-text").textContent = isSearching
-    ? "Mencari fasilitas…"
+    ? isCityFallback ? `Mencari di ${userCity || "kota"}…` : "Mencari fasilitas…"
     : userPosition
-      ? `${filtered.length} fasilitas ditemukan`
+      ? isCityFallback ? `${filtered.length} fasilitas di area kota` : `${filtered.length} fasilitas ditemukan`
     : "Lokasi belum dipilih";
   document.querySelectorAll("[data-category-count]").forEach((count) => {
     const category = count.dataset.categoryCount;
@@ -263,6 +295,8 @@ function showLocation(position) {
 function updateLocation(position) {
   const request = ++searchRequest;
   userPosition = position;
+  userCity = "";
+  isCityFallback = false;
   places = [];
   isSearching = true;
   searchError = false;
@@ -272,16 +306,37 @@ function updateLocation(position) {
   map.flyTo(position, 14, { duration: 0.8 });
   render();
 
-  findNearbyFacilities(position).then((results) => {
+  findNearbyFacilities(position, SEARCH_RADIUS_METERS).then(async (results) => {
     if (request !== searchRequest) return;
-    places = results;
+    if (results.length > 0) {
+      places = results;
+      isSearching = false;
+      places.forEach(createFacilityMarker);
+      render();
+      showToast(`${places.length} fasilitas ditemukan di sekitar lokasimu.`);
+      return;
+    }
+
+    isCityFallback = true;
+    render();
+    try {
+      userCity = await findUserCity(position);
+    } catch (error) {
+      console.warn("Nama kota tidak dapat ditentukan; tetap mencari di area yang lebih luas.", error);
+    }
+    if (request !== searchRequest) return;
+    render();
+
+    const cityResults = await findNearbyFacilities(position, CITY_SEARCH_RADIUS_METERS);
+    if (request !== searchRequest) return;
+    places = cityResults;
     isSearching = false;
     places.forEach(createFacilityMarker);
     render();
     if (places.length === 0) {
-      showToast("Tidak ada fasilitas terdata dalam radius 3 km.");
+      showToast(`Belum ada fasilitas terdata di sekitar ${userCity || "lokasimu"}; hanya lokasimu yang ditampilkan.`);
     } else {
-      showToast(`${places.length} fasilitas ditemukan dalam radius 3 km.`);
+      showToast(`${places.length} fasilitas ditemukan di area ${userCity || "sekitar lokasimu"}.`);
     }
   }).catch((error) => {
     if (request !== searchRequest) return;
