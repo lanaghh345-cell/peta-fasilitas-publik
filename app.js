@@ -1,5 +1,5 @@
 const SEARCH_RADIUS_METERS = 3000;
-const CITY_SEARCH_RADIUS_METERS = 25000;
+const EXPANDED_SEARCH_RADII_METERS = [25000, 50000, 100000, 200000, 400000, 800000];
 const categoryNames = {
   park: "Taman & ruang terbuka",
   toilet: "Toilet umum",
@@ -29,6 +29,7 @@ let places = [];
 let userPosition;
 let userCity = "";
 let isCityFallback = false;
+let currentSearchRadius = SEARCH_RADIUS_METERS;
 let activeCategory = "all";
 let query = "";
 let sortAscending = true;
@@ -123,6 +124,16 @@ async function findNearbyFacilities(position, radius) {
     }
   });
   return [...unique.values()].sort((first, second) => first.distance - second.distance);
+}
+
+async function findFacilitiesUntilFound(position, onRadius, isCurrent) {
+  for (const radius of EXPANDED_SEARCH_RADII_METERS) {
+    if (!isCurrent()) return null;
+    onRadius(radius);
+    const results = await findNearbyFacilities(position, radius);
+    if (results.length > 0) return { radius, results };
+  }
+  return { radius: EXPANDED_SEARCH_RADII_METERS.at(-1), results: [] };
 }
 
 async function findUserCity(position) {
@@ -241,7 +252,7 @@ function render() {
   if (isSearching) {
     emptyState.querySelector("strong").textContent = "Sedang mencari fasilitas...";
     emptyState.querySelector("p").textContent = isCityFallback
-      ? `Mencari fasilitas di sekitar ${userCity || "kotamu"}...`
+      ? `Mencari dari ${userCity || "kotamu"} lalu memperluas area hingga ${formatDistance(currentSearchRadius)}...`
       : "Memeriksa fasilitas terdekat di OpenStreetMap.";
   } else if (searchError) {
     emptyState.querySelector("strong").textContent = "Pencarian fasilitas gagal";
@@ -255,7 +266,7 @@ function render() {
   }
 
   document.getElementById("map-status-text").textContent = isSearching
-    ? isCityFallback ? `Mencari di ${userCity || "kota"}…` : "Mencari fasilitas…"
+    ? isCityFallback ? `Memperluas pencarian · ${formatDistance(currentSearchRadius)}` : "Mencari fasilitas…"
     : userPosition
       ? isCityFallback ? `${filtered.length} fasilitas di area kota` : `${filtered.length} fasilitas ditemukan`
     : "Lokasi belum dipilih";
@@ -297,6 +308,7 @@ function updateLocation(position) {
   userPosition = position;
   userCity = "";
   isCityFallback = false;
+  currentSearchRadius = SEARCH_RADIUS_METERS;
   places = [];
   isSearching = true;
   searchError = false;
@@ -318,6 +330,7 @@ function updateLocation(position) {
     }
 
     isCityFallback = true;
+    currentSearchRadius = EXPANDED_SEARCH_RADII_METERS[0];
     render();
     try {
       userCity = await findUserCity(position);
@@ -327,16 +340,20 @@ function updateLocation(position) {
     if (request !== searchRequest) return;
     render();
 
-    const cityResults = await findNearbyFacilities(position, CITY_SEARCH_RADIUS_METERS);
-    if (request !== searchRequest) return;
-    places = cityResults;
+    const expandedSearch = await findFacilitiesUntilFound(position, (radius) => {
+      currentSearchRadius = radius;
+      render();
+    }, () => request === searchRequest);
+    if (!expandedSearch || request !== searchRequest) return;
+    currentSearchRadius = expandedSearch.radius;
+    places = expandedSearch.results;
     isSearching = false;
     places.forEach(createFacilityMarker);
     render();
     if (places.length === 0) {
-      showToast(`Belum ada fasilitas terdata di sekitar ${userCity || "lokasimu"}; hanya lokasimu yang ditampilkan.`);
+      showToast(`Fasilitas tidak ditemukan hingga radius ${formatDistance(currentSearchRadius)}. Hanya lokasimu yang ditampilkan.`);
     } else {
-      showToast(`${places.length} fasilitas ditemukan di area ${userCity || "sekitar lokasimu"}.`);
+      showToast(`${places.length} fasilitas ditemukan dalam radius ${formatDistance(currentSearchRadius)}${userCity ? ` dari ${userCity}` : ""}.`);
     }
   }).catch((error) => {
     if (request !== searchRequest) return;
