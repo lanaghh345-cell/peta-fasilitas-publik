@@ -33,12 +33,12 @@
           <div class="intro">
             <div class="eyebrow"><span class="eyebrow-line"></span> RUANG PUBLIK UNTUK SEMUA</div>
             <h1>Temukan yang<br>kamu <span>butuhkan.</span></h1>
-            <p>Jelajahi fasilitas publik di berbagai kota Indonesia. Kota terasa lebih dekat saat semuanya mudah ditemukan.</p>
+            <p>Izinkan akses lokasi untuk menemukan fasilitas publik di sekitarmu. Lokasimu dikirim ke OpenStreetMap untuk pencarian.</p>
           </div>
 
           <label class="search-box" for="search-input">
             <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.8" cy="8.8" r="5.8"/><path d="m13.2 13.2 4 4"/></svg>
-            <input id="search-input" type="search" placeholder="Cari fasilitas atau kota..." autocomplete="off">
+            <input id="search-input" type="search" placeholder="Cari fasilitas di sekitar..." autocomplete="off">
             <kbd>⌘ K</kbd>
           </label>
 
@@ -47,32 +47,32 @@
             <span id="category-count">05</span>
           </div>
           <div class="category-list" role="group" aria-label="Filter kategori fasilitas">
-            <button class="category-chip active" type="button" data-category="all" aria-pressed="true"><span class="category-icon all-icon">✳</span>Semua<span class="chip-count" data-category-count="all">20</span></button>
-            <button class="category-chip" type="button" data-category="park" aria-pressed="false"><span class="category-icon park-icon">♧</span>Taman & ruang terbuka<span class="chip-count" data-category-count="park">05</span></button>
-            <button class="category-chip" type="button" data-category="toilet" aria-pressed="false"><span class="category-icon toilet-icon">⌖</span>Toilet umum<span class="chip-count" data-category-count="toilet">03</span></button>
-            <button class="category-chip" type="button" data-category="water" aria-pressed="false"><span class="category-icon water-icon">◒</span>Air minum<span class="chip-count" data-category-count="water">02</span></button>
-            <button class="category-chip" type="button" data-category="health" aria-pressed="false"><span class="category-icon health-icon">✚</span>Kesehatan<span class="chip-count" data-category-count="health">05</span></button>
-            <button class="category-chip" type="button" data-category="bike" aria-pressed="false"><span class="category-icon bike-icon">↗</span>Parkir sepeda<span class="chip-count" data-category-count="bike">03</span></button>
+            <button class="category-chip active" type="button" data-category="all" aria-pressed="true"><span class="category-icon all-icon">✳</span>Semua<span class="chip-count" data-category-count="all">00</span></button>
+            <button class="category-chip" type="button" data-category="park" aria-pressed="false"><span class="category-icon park-icon">♧</span>Taman & ruang terbuka<span class="chip-count" data-category-count="park">00</span></button>
+            <button class="category-chip" type="button" data-category="toilet" aria-pressed="false"><span class="category-icon toilet-icon">⌖</span>Toilet umum<span class="chip-count" data-category-count="toilet">00</span></button>
+            <button class="category-chip" type="button" data-category="water" aria-pressed="false"><span class="category-icon water-icon">◒</span>Air minum<span class="chip-count" data-category-count="water">00</span></button>
+            <button class="category-chip" type="button" data-category="health" aria-pressed="false"><span class="category-icon health-icon">✚</span>Kesehatan<span class="chip-count" data-category-count="health">00</span></button>
+            <button class="category-chip" type="button" data-category="bike" aria-pressed="false"><span class="category-icon bike-icon">↗</span>Parkir sepeda<span class="chip-count" data-category-count="bike">00</span></button>
           </div>
 
           <div class="nearby-heading">
             <div>
-              <h2>Fasilitas publik</h2>
-              <p><span class="nearby-dot"></span> Di berbagai kota Indonesia</p>
+              <h2>Fasilitas di sekitar</h2>
+              <p><span class="nearby-dot"></span> Dalam radius 3 km dari lokasimu</p>
             </div>
-            <button id="sort-button" class="sort-button" type="button" aria-label="Urutkan nama fasilitas">
+            <button id="sort-button" class="sort-button" type="button" aria-label="Urutkan berdasarkan jarak">
               <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M6 10h8m-5 5h2"/></svg>
             </button>
           </div>
           <div id="places-list" class="places-list" aria-live="polite"></div>
-          <div id="empty-state" class="empty-state" hidden>
+          <div id="empty-state" class="empty-state">
             <span>⌕</span>
-            <strong>Belum ada tempat yang cocok</strong>
-            <p>Coba kata kunci atau kategori lain.</p>
+            <strong>Temukan fasilitas di dekatmu</strong>
+            <p>Tekan tombol “Lokasi saya” untuk mulai mencari.</p>
           </div>
           <div class="sidebar-footer">
             <span class="footer-spark">✳</span>
-            <span>Lokasi fasilitas adalah data contoh.</span>
+            <span>Koordinat dikirim untuk pencarian; situs tidak menyimpannya.</span>
             <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">Tentang data</a>
           </div>
         </aside>
@@ -80,13 +80,13 @@
         <section class="map-panel" aria-label="Peta fasilitas publik">
           <div id="map" role="application" aria-label="Peta interaktif Indonesia"></div>
           <div class="map-top-controls">
-            <div class="map-status"><span class="status-pulse"></span><span id="map-status-text">20 fasilitas ditemukan</span></div>
+            <div class="map-status"><span class="status-pulse"></span><span id="map-status-text">Lokasi belum dipilih</span></div>
             <button class="map-control" id="locate-button" type="button">
               <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5.5"/><circle cx="10" cy="10" r="1.5"/><path d="M10 1.8v2M10 16.2v2M18.2 10h-2M3.8 10h-2"/></svg>
               Lokasi saya
             </button>
           </div>
-          <div class="map-legend"><span class="legend-marker">✳</span><span>Fasilitas publik</span><span class="legend-separator"></span><span class="legend-open"></span><span>Titik contoh</span></div>
+          <div class="map-legend"><span class="legend-marker">✳</span><span>Fasilitas publik</span><span class="legend-separator"></span><span class="legend-open"></span><span>Lokasi kamu</span></div>
           <div class="map-attribution">Peta © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a></div>
         </section>
       </main>

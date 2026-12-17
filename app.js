@@ -1,27 +1,4 @@
-const places = [
-  { id: 1, name: "Taman Menteng", category: "park", type: "Taman kota", city: "Jakarta", area: "Jakarta Pusat", icon: "🌳", position: [-6.1968, 106.8326] },
-  { id: 2, name: "Toilet Taman Suropati", category: "toilet", type: "Toilet umum", city: "Jakarta", area: "Jakarta Pusat", icon: "🚻", position: [-6.1994, 106.8372] },
-  { id: 3, name: "Refill Station — Sabang", category: "water", type: "Air minum isi ulang", city: "Jakarta", area: "Jakarta Pusat", icon: "💧", position: [-6.1872, 106.8243] },
-  { id: 4, name: "Puskesmas Gondangdia", category: "health", type: "Puskesmas", city: "Jakarta", area: "Jakarta Pusat", icon: "✚", position: [-6.1909, 106.8323] },
-  { id: 5, name: "Parkir Sepeda — Bundaran HI", category: "bike", type: "Parkir sepeda", city: "Jakarta", area: "Jakarta Pusat", icon: "🚲", position: [-6.1944, 106.8231] },
-  { id: 6, name: "Taman Situ Lembang", category: "park", type: "Taman kota", city: "Jakarta", area: "Jakarta Pusat", icon: "🌿", position: [-6.1984, 106.8419] },
-  { id: 7, name: "Toilet Umum — Stasiun Cikini", category: "toilet", type: "Toilet umum", city: "Jakarta", area: "Jakarta Pusat", icon: "🚻", position: [-6.1962, 106.8414] },
-  { id: 8, name: "Refill Station — Taman Menteng", category: "water", type: "Air minum isi ulang", city: "Jakarta", area: "Jakarta Pusat", icon: "💧", position: [-6.1956, 106.8311] },
-  { id: 9, name: "Taman Lansia", category: "park", type: "Taman kota", city: "Bandung", area: "Bandung Wetan", icon: "🌳", position: [-6.9042, 107.6186] },
-  { id: 10, name: "Puskesmas Tamansari", category: "health", type: "Puskesmas", city: "Bandung", area: "Bandung Wetan", icon: "✚", position: [-6.9016, 107.6052] },
-  { id: 11, name: "Toilet Umum — Alun-alun Bandung", category: "toilet", type: "Toilet umum", city: "Bandung", area: "Regol", icon: "🚻", position: [-6.9218, 107.6071] },
-  { id: 12, name: "Taman Kota Yogyakarta", category: "park", type: "Ruang terbuka hijau", city: "Yogyakarta", area: "Kota Yogyakarta", icon: "🌿", position: [-7.7972, 110.3695] },
-  { id: 13, name: "Toilet Umum — Alun-alun Kidul", category: "toilet", type: "Toilet umum", city: "Yogyakarta", area: "Kraton", icon: "🚻", position: [-7.8123, 110.3637] },
-  { id: 14, name: "Taman Bungkul", category: "park", type: "Taman kota", city: "Surabaya", area: "Wonokromo", icon: "🌳", position: [-7.2917, 112.7397] },
-  { id: 15, name: "Puskesmas Ketabang", category: "health", type: "Puskesmas", city: "Surabaya", area: "Genteng", icon: "✚", position: [-7.2563, 112.7478] },
-  { id: 16, name: "Taman Kota Lumintang", category: "park", type: "Taman kota", city: "Denpasar", area: "Denpasar Utara", icon: "🌿", position: [-8.6339, 115.2164] },
-  { id: 17, name: "Parkir Sepeda — Lapangan Puputan", category: "bike", type: "Parkir sepeda", city: "Denpasar", area: "Denpasar Timur", icon: "🚲", position: [-8.6568, 115.2176] },
-  { id: 18, name: "Taman Ahmad Yani", category: "park", type: "Taman kota", city: "Medan", area: "Medan Barat", icon: "🌳", position: [3.5883, 98.6741] },
-  { id: 19, name: "Taman Pakui Sayang", category: "park", type: "Taman kota", city: "Makassar", area: "Panakkukang", icon: "🌿", position: [-5.1596, 119.4394] },
-  { id: 20, name: "Taman Bekapai", category: "park", type: "Taman kota", city: "Balikpapan", area: "Balikpapan Kota", icon: "🌳", position: [-1.2738, 116.8312] },
-  { id: 21, name: "Taman Imbi", category: "park", type: "Ruang terbuka hijau", city: "Jayapura", area: "Jayapura Utara", icon: "🌿", position: [-2.5337, 140.7181] }
-];
-
+const SEARCH_RADIUS_METERS = 3000;
 const categoryNames = {
   park: "Taman & ruang terbuka",
   toilet: "Toilet umum",
@@ -29,83 +6,227 @@ const categoryNames = {
   health: "Kesehatan",
   bike: "Parkir sepeda"
 };
+const categoryIcons = {
+  park: "🌳",
+  toilet: "🚻",
+  water: "💧",
+  health: "✚",
+  bike: "🚲"
+};
 const map = L.map("map", { zoomControl: false, scrollWheelZoom: true });
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19,
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
 }).addTo(map);
 L.control.zoom({ position: "bottomright" }).addTo(map);
+map.fitBounds([[-10.9, 95], [5.9, 141.2]], { padding: [45, 45], maxZoom: 5 });
 
 const markerLayer = L.featureGroup().addTo(map);
 const markers = new Map();
+let userMarker;
+let places = [];
+let userPosition;
 let activeCategory = "all";
 let query = "";
 let sortAscending = true;
+let searchRequest = 0;
+let isSearching = false;
+let searchError = false;
 let toastTimeout;
 
-map.fitBounds([[-10.9, 95], [5.9, 141.2]], { padding: [45, 45], maxZoom: 5 });
+function getCategory(tags) {
+  if (tags.amenity === "toilets") return "toilet";
+  if (tags.amenity === "drinking_water") return "water";
+  if (tags.amenity === "bicycle_parking") return "bike";
+  if (["hospital", "clinic", "doctors", "pharmacy"].includes(tags.amenity)) return "health";
+  if (["park", "playground", "garden"].includes(tags.leisure)) return "park";
+  return null;
+}
 
-function markerIcon(place) {
-  return L.divIcon({
+function getCoordinates(element) {
+  if (Number.isFinite(element.lat) && Number.isFinite(element.lon)) {
+    return [element.lat, element.lon];
+  }
+  if (Number.isFinite(element.center?.lat) && Number.isFinite(element.center?.lon)) {
+    return [element.center.lat, element.center.lon];
+  }
+  return null;
+}
+
+function distanceInMeters(from, to) {
+  const radians = (degrees) => degrees * Math.PI / 180;
+  const [lat1, lon1] = from.map(radians);
+  const [lat2, lon2] = to.map(radians);
+  const latitudeDelta = lat2 - lat1;
+  const longitudeDelta = lon2 - lon1;
+  const haversine = Math.sin(latitudeDelta / 2) ** 2
+    + Math.cos(lat1) * Math.cos(lat2) * Math.sin(longitudeDelta / 2) ** 2;
+  return 6371000 * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
+}
+
+function formatDistance(meters) {
+  return meters < 1000
+    ? `${Math.round(meters)} m`
+    : `${(meters / 1000).toLocaleString("id-ID", { maximumFractionDigits: 1 })} km`;
+}
+
+function getPlaceName(tags, category) {
+  return tags.name || tags["name:id"] || categoryNames[category];
+}
+
+function makeOverpassQuery(latitude, longitude) {
+  const selectors = [
+    '["leisure"~"^(park|playground|garden)$"]',
+    '["amenity"~"^(toilets|drinking_water|bicycle_parking)$"]',
+    '["amenity"~"^(hospital|clinic|doctors|pharmacy)$"]'
+  ];
+  const search = selectors
+    .map((selector) => `node(around:${SEARCH_RADIUS_METERS},${latitude},${longitude})${selector};way(around:${SEARCH_RADIUS_METERS},${latitude},${longitude})${selector};relation(around:${SEARCH_RADIUS_METERS},${latitude},${longitude})${selector};`)
+    .join("");
+  return `[out:json][timeout:25];(${search});out center tags;`;
+}
+
+async function findNearbyFacilities(position) {
+  const response = await fetch("https://overpass-api.de/api/interpreter", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+    body: `data=${encodeURIComponent(makeOverpassQuery(position[0], position[1]))}`,
+    signal: AbortSignal.timeout(30000)
+  });
+  if (!response.ok) {
+    throw new Error(`Layanan data peta merespons ${response.status}.`);
+  }
+  const data = await response.json();
+  if (!Array.isArray(data.elements)) {
+    throw new Error("Format data fasilitas dari layanan peta tidak dikenali.");
+  }
+  const unique = new Map();
+  data.elements.forEach((element) => {
+    const category = getCategory(element.tags || {});
+    const coordinates = getCoordinates(element);
+    if (!category || !coordinates) return;
+    const id = `${element.type}/${element.id}`;
+    if (!unique.has(id)) {
+      unique.set(id, {
+        id,
+        name: getPlaceName(element.tags || {}, category),
+        category,
+        type: categoryNames[category],
+        area: element.tags?.["addr:suburb"] || element.tags?.["addr:city"] || element.tags?.["addr:district"] || "Sekitar lokasi",
+        position: coordinates,
+        distance: distanceInMeters(position, coordinates)
+      });
+    }
+  });
+  return [...unique.values()].sort((first, second) => first.distance - second.distance);
+}
+
+function createFacilityMarker(place) {
+  const icon = L.divIcon({
     className: "",
-    html: `<div class="facility-marker ${place.category}"><span>${place.icon}</span></div>`,
+    html: `<div class="facility-marker ${place.category}"><span>${categoryIcons[place.category]}</span></div>`,
     iconSize: [35, 35],
     iconAnchor: [17, 30],
     popupAnchor: [0, -29]
   });
-}
-
-function createMarkers() {
-  places.forEach((place) => {
-    const marker = L.marker(place.position, { icon: markerIcon(place), title: place.name });
-    marker.bindPopup(`<div class="popup-title">${place.name}</div><div class="popup-detail">${categoryNames[place.category] || place.type} · ${place.area}</div>`);
-    marker.on("click", () => selectCard(place.id));
-    markers.set(place.id, marker);
-  });
+  const marker = L.marker(place.position, { icon, title: place.name });
+  const popup = document.createElement("div");
+  const title = document.createElement("div");
+  title.className = "popup-title";
+  title.textContent = place.name;
+  const detail = document.createElement("div");
+  detail.className = "popup-detail";
+  detail.textContent = `${categoryNames[place.category]} · ${formatDistance(place.distance)}`;
+  popup.append(title, detail);
+  marker.bindPopup(popup);
+  marker.on("click", () => selectCard(place.id));
+  markers.set(place.id, marker);
 }
 
 function visiblePlaces() {
   const normalizedQuery = query.trim().toLocaleLowerCase("id");
   return places.filter((place) => {
     const matchesCategory = activeCategory === "all" || place.category === activeCategory;
-    const searchable = `${place.name} ${place.type} ${place.city} ${place.area} ${categoryNames[place.category] || ""}`.toLocaleLowerCase("id");
+    const searchable = `${place.name} ${place.type} ${place.area}`.toLocaleLowerCase("id");
     return matchesCategory && searchable.includes(normalizedQuery);
+  }).sort((first, second) => {
+    const distanceOrder = first.distance - second.distance;
+    return sortAscending ? distanceOrder : -distanceOrder;
   });
 }
 
 function render() {
-  const filtered = visiblePlaces().sort((first, second) => {
-    const nameOrder = first.name.localeCompare(second.name, "id");
-    return sortAscending ? nameOrder : -nameOrder;
-  });
+  const filtered = visiblePlaces();
   const list = document.getElementById("places-list");
   list.replaceChildren();
   markerLayer.clearLayers();
+
   filtered.forEach((place) => {
     const marker = markers.get(place.id);
-    marker.addTo(markerLayer);
+    if (marker) marker.addTo(markerLayer);
+
     const card = document.createElement("button");
     card.type = "button";
     card.className = "place-card";
-    card.dataset.placeId = String(place.id);
-    card.setAttribute("aria-label", `${place.name}, ${place.city}`);
-    card.innerHTML = `
-      <span class="place-icon ${place.category}" aria-hidden="true">${place.icon}</span>
-      <span class="place-info">
-        <span class="place-title">${place.name}</span>
-        <span class="place-meta"><span>${place.city}</span><span class="separator">·</span><span class="place-distance">${place.type}</span></span>
-      </span>
-      <span class="place-arrow" aria-hidden="true">›</span>`;
+    card.dataset.placeId = place.id;
+    card.setAttribute("aria-label", `${place.name}, ${formatDistance(place.distance)}`);
+
+    const icon = document.createElement("span");
+    icon.className = `place-icon ${place.category}`;
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = categoryIcons[place.category];
+    const info = document.createElement("span");
+    info.className = "place-info";
+    const title = document.createElement("span");
+    title.className = "place-title";
+    title.textContent = place.name;
+    const meta = document.createElement("span");
+    meta.className = "place-meta";
+    const area = document.createElement("span");
+    area.textContent = place.area;
+    const separator = document.createElement("span");
+    separator.className = "separator";
+    separator.textContent = "·";
+    const distance = document.createElement("span");
+    distance.className = "place-distance";
+    distance.textContent = formatDistance(place.distance);
+    meta.append(area, separator, distance);
+    info.append(title, meta);
+    const arrow = document.createElement("span");
+    arrow.className = "place-arrow";
+    arrow.setAttribute("aria-hidden", "true");
+    arrow.textContent = "›";
+    card.append(icon, info, arrow);
+
     card.addEventListener("click", () => {
       selectCard(place.id);
       map.flyTo(place.position, Math.max(map.getZoom(), 16), { duration: 0.6 });
-      marker.openPopup();
+      marker?.openPopup();
     });
     list.append(card);
   });
-  document.getElementById("empty-state").hidden = filtered.length !== 0;
-  const status = `${filtered.length} fasilitas ditemukan`;
-  document.getElementById("map-status-text").textContent = status;
+
+  const emptyState = document.getElementById("empty-state");
+  emptyState.hidden = filtered.length !== 0;
+  if (isSearching) {
+    emptyState.querySelector("strong").textContent = "Sedang mencari fasilitas...";
+    emptyState.querySelector("p").textContent = "Memeriksa data OpenStreetMap di radius 3 km.";
+  } else if (searchError) {
+    emptyState.querySelector("strong").textContent = "Pencarian fasilitas gagal";
+    emptyState.querySelector("p").textContent = "Lokasi kamu tetap ditampilkan. Coba pencarian lagi.";
+  } else if (places.length === 0 && userPosition) {
+    emptyState.querySelector("strong").textContent = "Belum ada fasilitas ditemukan";
+    emptyState.querySelector("p").textContent = "Hanya lokasi kamu yang ditampilkan. Coba lagi nanti.";
+  } else if (places.length > 0) {
+    emptyState.querySelector("strong").textContent = "Tidak ada fasilitas yang cocok";
+    emptyState.querySelector("p").textContent = "Coba kata kunci atau kategori lain.";
+  }
+
+  document.getElementById("map-status-text").textContent = isSearching
+    ? "Mencari fasilitas…"
+    : userPosition
+      ? `${filtered.length} fasilitas ditemukan`
+    : "Lokasi belum dipilih";
   document.querySelectorAll("[data-category-count]").forEach((count) => {
     const category = count.dataset.categoryCount;
     const total = category === "all" ? places.length : places.filter((place) => place.category === category).length;
@@ -115,7 +236,59 @@ function render() {
 
 function selectCard(id) {
   document.querySelectorAll(".place-card").forEach((card) => {
-    card.classList.toggle("selected", Number(card.dataset.placeId) === id);
+    card.classList.toggle("selected", card.dataset.placeId === id);
+  });
+}
+
+function showToast(message) {
+  const toast = document.getElementById("toast");
+  toast.textContent = message;
+  toast.classList.add("visible");
+  window.clearTimeout(toastTimeout);
+  toastTimeout = window.setTimeout(() => toast.classList.remove("visible"), 3500);
+}
+
+function showLocation(position) {
+  if (userMarker) map.removeLayer(userMarker);
+  userMarker = L.circleMarker(position, {
+    radius: 8,
+    color: "#fff",
+    weight: 3,
+    fillColor: "#4b9464",
+    fillOpacity: 1
+  }).addTo(map).bindPopup("Lokasi kamu");
+  userMarker.openPopup();
+}
+
+function updateLocation(position) {
+  const request = ++searchRequest;
+  userPosition = position;
+  places = [];
+  isSearching = true;
+  searchError = false;
+  markers.clear();
+  markerLayer.clearLayers();
+  showLocation(position);
+  map.flyTo(position, 14, { duration: 0.8 });
+  render();
+
+  findNearbyFacilities(position).then((results) => {
+    if (request !== searchRequest) return;
+    places = results;
+    isSearching = false;
+    places.forEach(createFacilityMarker);
+    render();
+    if (places.length === 0) {
+      showToast("Tidak ada fasilitas terdata dalam radius 3 km.");
+    } else {
+      showToast(`${places.length} fasilitas ditemukan dalam radius 3 km.`);
+    }
+  }).catch((error) => {
+    if (request !== searchRequest) return;
+    isSearching = false;
+    searchError = true;
+    render();
+    showToast(`Pencarian fasilitas gagal: ${error.message}`);
   });
 }
 
@@ -146,30 +319,19 @@ document.addEventListener("keydown", (event) => {
 
 document.getElementById("sort-button").addEventListener("click", () => {
   sortAscending = !sortAscending;
-  document.getElementById("sort-button").setAttribute("aria-label", `Urutkan ${sortAscending ? "A–Z" : "Z–A"}`);
+  document.getElementById("sort-button").setAttribute("aria-label", `Urutkan berdasarkan ${sortAscending ? "jarak terdekat" : "jarak terjauh"}`);
   render();
-  showToast(sortAscending ? "Nama diurutkan A–Z" : "Nama diurutkan Z–A");
+  showToast(sortAscending ? "Fasilitas terdekat ditampilkan lebih dulu" : "Fasilitas terjauh ditampilkan lebih dulu");
 });
 
 document.getElementById("locate-button").addEventListener("click", () => {
   if (!("geolocation" in navigator)) {
-    showToast("Browser ini tidak mendukung fitur lokasi");
+    showToast("Browser ini tidak mendukung fitur lokasi.");
     return;
   }
   showToast("Meminta akses lokasi…");
   navigator.geolocation.getCurrentPosition(
-    ({ coords }) => {
-      const position = [coords.latitude, coords.longitude];
-      L.circleMarker(position, {
-        radius: 8,
-        color: "#fff",
-        weight: 3,
-        fillColor: "#4b9464",
-        fillOpacity: 1
-      }).addTo(map).bindPopup("Lokasi kamu").openPopup();
-      map.flyTo(position, 15, { duration: 0.8 });
-      showToast("Lokasimu ditemukan");
-    },
+    ({ coords }) => updateLocation([coords.latitude, coords.longitude]),
     (error) => {
       const messages = {
         1: "Izin lokasi ditolak. Aktifkan akses lokasi di browser.",
@@ -182,13 +344,4 @@ document.getElementById("locate-button").addEventListener("click", () => {
   );
 });
 
-function showToast(message) {
-  const toast = document.getElementById("toast");
-  toast.textContent = message;
-  toast.classList.add("visible");
-  window.clearTimeout(toastTimeout);
-  toastTimeout = window.setTimeout(() => toast.classList.remove("visible"), 2800);
-}
-
-createMarkers();
 render();

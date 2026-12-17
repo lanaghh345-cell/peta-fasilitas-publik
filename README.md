@@ -1,6 +1,6 @@
 # RuangKota — Peta Fasilitas Publik
 
-Website statis responsif untuk menjelajahi contoh fasilitas publik di beberapa kota Indonesia. Peta menggunakan Leaflet dan ubin OpenStreetMap.
+Website statis responsif untuk mencari fasilitas publik di sekitar posisi pengguna. Setelah pengguna menekan tombol lokasi dan mengizinkan akses, situs mencari fasilitas dalam radius 3 km melalui Overpass API/OpenStreetMap.
 
 ## Menjalankan lokal
 
@@ -15,6 +15,8 @@ Buka `index.html` di browser. Koneksi internet diperlukan untuk memuat peta dan 
 
 `netlify.toml` sudah menetapkan publish directory. Repository tetap privat; kode yang dikirim ke browser sebagai bagian situs statis tetap dapat dilihat pengunjung.
 
-## Catatan data
+## Pencarian fasilitas dan privasi
 
-Pin fasilitas dan nama lokasi pada prototipe ini adalah data contoh, bukan direktori resmi atau data terverifikasi. Ubin peta disediakan oleh OpenStreetMap.
+Koordinat perangkat dikirim ke layanan Overpass API untuk mencari data OpenStreetMap dalam radius 3 km. Situs ini tidak memiliki backend dan tidak menyimpan koordinat. Jika fasilitas tidak ditemukan, peta hanya menampilkan lokasi pengguna. Koneksi internet dan izin lokasi browser diperlukan.
+
+Data fasilitas berasal dari OpenStreetMap dan dapat tidak lengkap atau berubah. Ubin peta disediakan oleh OpenStreetMap.
